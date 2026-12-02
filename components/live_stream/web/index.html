@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en" data-theme="green">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERDUCKY VISION // LIVE</title>
+<style>
+:root {
+  --fg: #33ff66;
+  --dim: color-mix(in srgb, var(--fg) 38%, #000);
+  --faint: color-mix(in srgb, var(--fg) 14%, #000);
+  --bg: #040704;
+  --glow: 0 0 6px color-mix(in srgb, var(--fg) 70%, transparent);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace;
+}
+[data-theme="amber"] { --fg: #ffb000; --bg: #080500; }
+[data-theme="cyan"]  { --fg: #3de6ff; --bg: #020708; }
+[data-theme="ice"]   { --fg: #e6f0ff; --bg: #05060a; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 var(--mono); }
+body { background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--fg) 7%, var(--bg)), var(--bg) 70%) fixed; letter-spacing: .04em; text-transform: uppercase; }
+button, input { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+::selection { background: var(--fg); color: #000; }
+.glow { text-shadow: var(--glow); }
+.hidden { display: none !important; }
+
+/* ---------- whole-page CRT effects ---------- */
+body.scan::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px);
+  animation: flicker 5s infinite steps(1);
+}
+@keyframes flicker { 0%,100% { opacity: 1 } 47% { opacity: .92 } 48% { opacity: 1 } 80% { opacity: .96 } }
+body.scan::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 49;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* ---------- boot / login ---------- */
+#login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; padding: 16px; }
+.term { width: min(640px, 100%); min-width: 0; border: 2px solid var(--dim); padding: 22px 24px; background: rgba(0,0,0,.45); box-shadow: 0 0 40px color-mix(in srgb, var(--fg) 12%, transparent), inset 0 0 30px color-mix(in srgb, var(--fg) 6%, transparent); }
+.term h1 { margin: 0 0 14px; font-size: 22px; letter-spacing: .25em; }
+#boot { min-height: 150px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dim); }
+#boot b { color: var(--fg); font-weight: normal; text-shadow: var(--glow); }
+#prompt { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+#key { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 2px solid var(--dim); outline: 0; padding: 4px 2px; caret-color: var(--fg); text-transform: none; text-shadow: var(--glow); }
+#key:focus { border-color: var(--fg); }
+#err { height: 1.4em; margin-top: 10px; color: #ff5a4d; text-shadow: 0 0 6px #ff5a4d88; }
+.shake { animation: shake .35s; }
+@keyframes shake { 20% { transform: translateX(-8px) } 40% { transform: translateX(8px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(4px) } }
+.cursor::after { content: "\2588"; animation: blink 1s infinite steps(1); margin-left: 2px; }
+@keyframes blink { 50% { opacity: 0 } }
+
+/* ---------- app layout ---------- */
+#app { max-width: 1180px; margin: 0 auto; padding: 18px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--dim); padding-bottom: 8px; margin-bottom: 18px; }
+header h1 { margin: 0; font-size: 20px; letter-spacing: .3em; }
+header .sub { color: var(--dim); font-size: 12px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+/* ---------- the monitor ---------- */
+.monitor {
+  background: linear-gradient(145deg, #2b2a27, #14130f 60%, #1c1b18);
+  border-radius: 26px; padding: 22px 22px 14px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.7), inset 0 2px 2px rgba(255,255,255,.08), inset 0 -3px 6px rgba(0,0,0,.6);
+}
+.screen {
+  position: relative; aspect-ratio: 1 / 1; width: 100%; background: #000; overflow: hidden;
+  border-radius: 7% / 7%; border: 3px solid #000;
+  box-shadow: 0 0 0 3px #0c0c0a, inset 0 0 50px rgba(0,0,0,.9), 0 0 30px color-mix(in srgb, var(--fg) 20%, transparent);
+}
+#feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.px #feed { image-rendering: pixelated; }
+.mirror #feed { transform: scaleX(-1); }
+.tint { position: absolute; inset: 0; background: var(--fg); mix-blend-mode: multiply; pointer-events: none; display: none; }
+.mono .tint { display: block; }
+.screen::after { /* scanlines inside the glass, always on */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.55));
+}
+.roll { position: absolute; left: 0; right: 0; height: 22%; top: -25%; pointer-events: none; background: linear-gradient(transparent, rgba(255,255,255,.05), transparent); animation: roll 7s linear infinite; }
+@keyframes roll { to { top: 120% } }
+.glitch #feed { animation: glitch .25s steps(2); }
+@keyframes glitch { 0% { transform: translate(-6px, 0) skewX(4deg); filter: hue-rotate(60deg) } 50% { transform: translate(5px, 2px); } 100% { transform: none } }
+
+.osd { position: absolute; z-index: 5; text-shadow: 0 0 4px #000, 0 0 8px #000, var(--glow); font-size: 13px; pointer-events: none; }
+.osd.tl { top: 14px; left: 18px } .osd.tr { top: 14px; right: 18px; text-align: right } .osd.bl { bottom: 14px; left: 18px } .osd.br { bottom: 14px; right: 18px; text-align: right }
+.rec { color: #ff4a3d; text-shadow: 0 0 6px #ff4a3d; animation: blink 1.2s infinite steps(1); }
+.corner { position: absolute; width: 22px; height: 22px; border: 2px solid var(--fg); opacity: .7; z-index: 5; pointer-events: none; }
+.corner.a { top: 8px; left: 8px; border-right: 0; border-bottom: 0 } .corner.b { top: 8px; right: 8px; border-left: 0; border-bottom: 0 }
+.corner.c { bottom: 8px; left: 8px; border-right: 0; border-top: 0 } .corner.d { bottom: 8px; right: 8px; border-left: 0; border-top: 0 }
+
+#nosig { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; background: #000; }
+#bars { position: absolute; inset: 0; opacity: .5; background:
+  linear-gradient(90deg, #c0c0c0 0 14.28%, #c0c000 0 28.57%, #00c0c0 0 42.85%, #00c000 0 57.14%, #c000c0 0 71.42%, #c00000 0 85.71%, #0000c0 0);
+  clip-path: inset(0 0 30% 0); }
+#bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(90deg, #00214c 0 20%, #fff 0 40%, #32006a 0 60%, #111 0); }
+#noise { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: screen; opacity: .35; }
+#nosig .msg { position: relative; background: #000; border: 2px solid var(--fg); padding: 10px 18px; font-size: 20px; letter-spacing: .3em; text-shadow: var(--glow); animation: blink 1.6s infinite steps(1); }
+#nosig .msg small { display: block; font-size: 11px; letter-spacing: .15em; color: var(--dim); margin-top: 4px; }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 9; pointer-events: none; }
+#flash.go { animation: flash .35s ease-out; }
+@keyframes flash { from { opacity: .9 } to { opacity: 0 } }
+
+.chin { display: flex; align-items: center; justify-content: space-between; padding: 12px 6px 2px; color: #8a867a; font-size: 11px; letter-spacing: .3em; text-shadow: none; }
+.led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #3a1410; margin-right: 8px; vertical-align: -1px; }
+.led.on { background: #ff4a3d; box-shadow: 0 0 10px #ff4a3d; }
+.led.ok { background: var(--fg); box-shadow: 0 0 10px var(--fg); }
+.knobs { display: flex; gap: 14px; }
+.knobs i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a574e, #1d1c18); box-shadow: 0 2px 3px #000, inset 0 1px 1px rgba(255,255,255,.2); position: relative; }
+.knobs i::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; background: #aaa597; transform: translateX(-50%); }
+
+/* ---------- control deck ---------- */
+.deck { display: grid; gap: 16px; }
+.panel { border: 2px solid var(--dim); background: rgba(0,0,0,.4); position: relative; padding: 14px 14px 12px; }
+.panel > h2 { position: absolute; top: -10px; left: 12px; margin: 0; padding: 0 8px; font-size: 12px; letter-spacing: .25em; background: var(--bg); color: var(--fg); text-shadow: var(--glow); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { background: transparent; border: 2px solid var(--dim); padding: 7px 12px; cursor: pointer; transition: background .08s, color .08s, border-color .08s; }
+.btn:hover, .btn:focus-visible { border-color: var(--fg); outline: 0; text-shadow: var(--glow); }
+.btn:active { transform: translateY(1px); }
+.btn[aria-pressed="true"] { background: var(--fg); color: #000; border-color: var(--fg); text-shadow: none; font-weight: bold; }
+.btn.big { flex: 1; min-width: 110px; padding: 11px 12px; }
+.sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.sw::before { content: "[ ]"; color: var(--dim); }
+.sw[aria-pressed="true"]::before { content: "[X]"; color: var(--fg); text-shadow: var(--glow); }
+.dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--dim); padding: 0; cursor: pointer; }
+.dot[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--fg); }
+label.rng { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-top: 8px; }
+input[type=range] { -webkit-appearance: none; appearance: none; height: 14px; background: transparent; width: 100%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--dim); }
+input[type=range]::-moz-range-track { height: 4px; background: var(--dim); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -7px; background: var(--fg); box-shadow: var(--glow); border: 0; }
+input[type=range]::-moz-range-thumb { width: 12px; height: 18px; background: var(--fg); border: 0; border-radius: 0; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stat b { display: block; font-size: 22px; font-weight: normal; text-shadow: var(--glow); }
+.stat span { font-size: 10px; color: var(--dim); letter-spacing: .2em; }
+#spark { width: 100%; height: 46px; display: block; margin-top: 10px; border-top: 1px dashed var(--dim); padding-top: 6px; }
+
+#log { height: 150px; overflow-y: auto; font-size: 12px; color: var(--dim); text-transform: none; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
+#log div { white-space: pre-wrap; }
+#log .warn { color: #ffb000; } #log .bad { color: #ff5a4d; } #log .good { color: var(--fg); }
+.keys { font-size: 11px; color: var(--dim); margin-top: 10px; }
+kbd { border: 1px solid var(--dim); padding: 0 4px; font: inherit; }
+footer { margin-top: 22px; color: var(--dim); font-size: 11px; text-align: center; }
+a { color: var(--fg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body class="scan">
+
+<!-- ================= LOGIN ================= -->
+<section id="login">
+  <div class="term" id="term">
+    <h1 class="glow">CYBERDUCKY VISION</h1>
+    <div id="boot"></div>
+    <form id="prompt" class="hidden" autocomplete="off">
+      <span class="glow">KEY&gt;</span>
+      <input id="key" type="password" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Access key">
+      <button class="btn" type="submit">ENTER</button>
+    </form>
+    <div id="err" role="alert"></div>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<main id="app" class="hidden">
+  <header>
+    <h1 class="glow">CYBERDUCKY VISION // LIVE FEED</h1>
+    <span class="sub"><span id="clock">--:--:--</span> &nbsp;|&nbsp; UP <span id="uptime">0:00</span></span>
+  </header>
+
+  <div class="layout">
+    <section class="monitor">
+      <div class="screen" id="screen">
+        <img id="feed" alt="Live camera feed" decoding="async">
+        <div class="tint"></div>
+        <div class="roll"></div>
+        <div class="corner a"></div><div class="corner b"></div><div class="corner c"></div><div class="corner d"></div>
+        <div class="osd tl"><span class="rec" id="rec">&#9679; REC</span> &nbsp;CH 01</div>
+        <div class="osd tr" id="osdMode">CAM</div>
+        <div class="osd bl" id="osdTime">--:--:--</div>
+        <div class="osd br"><span id="osdFps">0.0</span> FPS</div>
+        <div id="nosig">
+          <div id="bars"></div>
+          <canvas id="noise" width="96" height="96"></canvas>
+          <div class="msg"><span id="nosigText">NO SIGNAL</span><small id="nosigSub">WAITING FOR CAMERA</small></div>
+        </div>
+        <div id="flash"></div>
+      </div>
+      <div class="chin">
+        <span><i class="led" id="led"></i>CYBERDUCKY VISION</span>
+        <span class="knobs"><i></i><i></i></span>
+      </div>
+    </section>
+
+    <div class="deck">
+      <section class="panel">
+        <h2>SOURCE</h2>
+        <div class="row">
+          <button class="btn big" data-mode="0" aria-pressed="false">&#9654; CAM</button>
+          <button class="btn big" data-mode="1" aria-pressed="false">&#9786; FACE</button>
+        </div>
+        <div class="keys">CAM = LIVE VIDEO (ALSO ON THE LCD). FACE = CAMERA OFF.</div>
+      </section>
+
+      <section class="panel">
+        <h2>TELEMETRY</h2>
+        <div class="stats">
+          <div class="stat"><b id="sFps">0.0</b><span>FPS</span></div>
+          <div class="stat"><b id="sView">0</b><span>VIEWERS</span></div>
+          <div class="stat"><b id="sMode">-</b><span>MODE</span></div>
+        </div>
+        <canvas id="spark" width="360" height="46"></canvas>
+      </section>
+
+      <section class="panel">
+        <h2>CONTROLS</h2>
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn big" id="btnSnap">&#9679; SNAPSHOT</button>
+          <button class="btn big" id="btnFull">&#9974; FULLSCREEN</button>
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn big hidden" id="btnShare">&#10148; SEND TO DISCORD</button>
+        </div>
+        <div class="row" style="gap:14px 18px">
+          <span class="sw" role="switch" tabindex="0" data-pref="scan" aria-pressed="true">SCANLINES</span>
+          <span class="sw" role="switch" tabindex="0" data-pref="glitch" aria-pressed="false">GLITCH</span>
+          <span class="sw" role="switch" tabindex="0" data-pref="mono" aria-pressed="false">PHOSPHOR</span>
+          <span class="sw" role="switch" tabindex="0" data-pref="px" aria-pressed="false">PIXELATE</span>
+          <span class="sw" role="switch" tabindex="0" data-pref="mirror" aria-pressed="false">MIRROR</span>
+          <span class="sw" role="switch" tabindex="0" data-pref="night" aria-pressed="false">NIGHT-VIS</span>
+        </div>
+        <label class="rng">BRIGHT <input type="range" id="rBright" min="50" max="200" value="100"></label>
+        <label class="rng">CONTRAST <input type="range" id="rContrast" min="50" max="200" value="100"></label>
+        <div class="row" style="margin-top:14px; align-items:center">
+          <span style="color:var(--dim);font-size:12px">PHOSPHOR</span>
+          <button class="dot" data-theme="green" style="background:#33ff66" aria-label="Green" aria-pressed="true"></button>
+          <button class="dot" data-theme="amber" style="background:#ffb000" aria-label="Amber" aria-pressed="false"></button>
+          <button class="dot" data-theme="cyan" style="background:#3de6ff" aria-label="Cyan" aria-pressed="false"></button>
+          <button class="dot" data-theme="ice" style="background:#e6f0ff" aria-label="White" aria-pressed="false"></button>
+          <span style="flex:1"></span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>SYSTEM LOG</h2>
+        <div id="log" aria-live="polite"></div>
+        <div class="keys"><kbd>S</kbd> SNAP &nbsp;<kbd>F</kbd> FULL &nbsp;<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> SOURCE &nbsp;<kbd>T</kbd> COLOR</div>
+      </section>
+    </div>
+  </div>
+  <footer>&#9608; LOCAL NETWORK ONLY &#9608; PLAIN HTTP &#9608; DO NOT EXPOSE TO THE INTERNET &#9608;</footer>
+</main>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const MODES = { 0: "CAM", 1: "FACE" };
+const PREF_KEY = "cyberducky.prefs";
+
+/* ---------- preferences (display-only, kept in this browser) ---------- */
+const prefs = Object.assign(
+  { theme: "green", scan: true, glitch: false, mono: false, px: false, mirror: false, night: false, bright: 100, contrast: 100 },
+  (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } })()
+);
+function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* private mode */ } }
+
+function applyPrefs() {
+  document.documentElement.dataset.theme = prefs.theme;
+  document.body.classList.toggle("scan", prefs.scan);
+  const screen = $("#screen");
+  for (const k of ["mono", "px", "mirror"]) screen.classList.toggle(k, prefs[k]);
+  screen.classList.toggle("glitch", false);
+  let f = `brightness(${prefs.bright / 100}) contrast(${prefs.contrast / 100})`;
+  if (prefs.night) f += " brightness(1.5) contrast(1.25) saturate(.5)";
+  if (prefs.mono) f += " grayscale(1)";
+  $("#feed").style.filter = f;
+  $$(".sw").forEach(el => el.setAttribute("aria-pressed", String(!!prefs[el.dataset.pref])));
+  $$(".dot").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.theme === prefs.theme)));
+  $("#rBright").value = prefs.bright;
+  $("#rContrast").value = prefs.contrast;
+}
+
+/* ---------- log ---------- */
+function log(msg, cls = "") {
+  const box = $("#log");
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = `${hhmmss(new Date())} ${msg}`;
+  box.appendChild(d);
+  while (box.childElementCount > 60) box.firstChild.remove();
+  box.scrollTop = box.scrollHeight;
+}
+const pad = n => String(n).padStart(2, "0");
+const hhmmss = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+/* ---------- network ---------- */
+class Unauthorized extends Error {}
+async function api(path, opts = {}) {
+  const res = await fetch(path, { credentials: "same-origin", cache: "no-store", ...opts });
+  if (res.status === 401) throw new Unauthorized();
+  return res;
+}
+
+/* ---------- boot + login ---------- */
+const BOOT_LINES = [
+  "CYBERDUCKY VISION TERMINAL  REV 1.0",
+  "MEMORY CHECK ........ <b>OK</b>",
+  "OPTICS LINK ......... <b>OK</b>",
+  "SIGNAL PATH ......... <b>STANDBY</b>",
+  "",
+  "ACCESS RESTRICTED. ENTER KEY."
+];
+let bootSkip = false;
+async function runBoot() {
+  const box = $("#boot");
+  box.innerHTML = "";
+  for (const line of BOOT_LINES) {
+    if (!bootSkip) await new Promise(r => setTimeout(r, 170));
+    box.insertAdjacentHTML("beforeend", line + "\n"); // constant strings only, never server data
+  }
+}
+addEventListener("keydown", () => { bootSkip = true; }, { once: true });
+
+function showLogin() {
+  stopApp();
+  $("#app").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+  runBoot().then(() => {
+    $("#prompt").classList.remove("hidden");
+    $("#key").value = "";
+    $("#key").focus();
+  });
+}
+
+$("#prompt").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const key = $("#key").value;
+  $("#key").value = "";
+  if (!key) return;
+  $("#err").textContent = "CHECKING...";
+  try {
+    const res = await fetch("/login", { method: "POST", credentials: "same-origin", headers: { "X-Access-Key": key } });
+    if (res.ok) {
+      $("#err").textContent = "";
+      showApp();
+      return;
+    }
+    $("#err").textContent = "ACCESS DENIED";
+  } catch {
+    $("#err").textContent = "NO LINK TO DEVICE";
+  }
+  const t = $("#term");
+  t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
+});
+
+/* ---------- app ---------- */
+let pollTimer = null, clockTimer = null, glitchTimer = null, noiseRaf = 0, retryTimer = null;
+let lastSignal = null, lastMode = null, polling = false, badPolls = 0;
+const fpsHistory = [];
+
+function feedUrl() { return "/stream?t=" + Date.now(); }
+function reloadFeed() { clearTimeout(retryTimer); $("#feed").src = feedUrl(); }
+
+function showApp() {
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  log("LINK ESTABLISHED", "good");
+  lastSignal = null; lastMode = null;
+  reloadFeed();
+  poll();
+  pollTimer = setInterval(poll, 1000);
+  clockTimer = setInterval(tickClock, 1000);
+  tickClock();
+  glitchTimer = setInterval(() => {
+    if (!prefs.glitch || Math.random() > .35) return;
+    const s = $("#screen");
+    s.classList.remove("glitch"); void s.offsetWidth; s.classList.add("glitch");
+  }, 3500);
+}
+
+function stopApp() {
+  clearInterval(pollTimer); clearInterval(clockTimer); clearInterval(glitchTimer); clearTimeout(retryTimer);
+  cancelAnimationFrame(noiseRaf); noiseRaf = 0;
+  $("#feed").removeAttribute("src");
+}
+
+function tickClock() {
+  const t = hhmmss(new Date());
+  $("#clock").textContent = t;
+  $("#osdTime").textContent = new Date().toISOString().slice(0, 10) + " " + t;
+}
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const s = await (await api("/api/status")).json();
+    render(s);
+  } catch (e) {
+    if (e instanceof Unauthorized) { log("SESSION ENDED (DEVICE RESTARTED?)", "warn"); showLogin(); }
+    else if (lastSignal !== false) { setSignal(false, "NO LINK", "DEVICE NOT RESPONDING"); log("DEVICE NOT RESPONDING", "bad"); }
+  } finally { polling = false; }
+}
+
+function render(s) {
+  const mode = MODES[s.mode] || "?";
+  $("#sMode").textContent = mode;
+  $("#osdMode").textContent = mode;
+  $("#sFps").textContent = $("#osdFps").textContent = s.fps.toFixed(1);
+  $("#sView").textContent = s.viewers;
+  $$("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.mode === s.mode)));
+  if (lastMode !== null && lastMode !== s.mode) log(`SOURCE -> ${mode}`);
+  lastMode = s.mode;
+
+  fpsHistory.push(s.fps);
+  if (fpsHistory.length > 60) fpsHistory.shift();
+  drawSpark();
+
+  /* Show the bright NO SIGNAL screen only after 3 bad polls in a row, so a brief hiccup does not flash it. */
+  badPolls = s.signal ? 0 : badPolls + 1;
+  if (s.mode === 1) setSignal(false, "CAMERA OFF", "FACE MODE - CHOOSE CAM");
+  else if (s.signal || badPolls >= 3 || lastSignal !== true) setSignal(s.signal, "NO SIGNAL", "WAITING FOR CAMERA");
+
+  $("#btnShare").classList.toggle("hidden", !s.share);
+  $("#led").className = "led " + (s.signal ? "ok" : "");
+  $("#uptime").textContent = `${Math.floor(s.uptime / 3600)}:${pad(Math.floor(s.uptime / 60) % 60)}`;
+}
+
+function setSignal(ok, text, sub) {
+  $("#nosig").classList.toggle("hidden", ok);
+  $("#rec").style.visibility = ok ? "" : "hidden";
+  if (!ok) {
+    $("#nosigText").textContent = text;
+    $("#nosigSub").textContent = sub;
+    if (!noiseRaf) noiseLoop();
+  } else { cancelAnimationFrame(noiseRaf); noiseRaf = 0; }
+  if (ok !== lastSignal) {
+    if (lastSignal !== null) log(ok ? "SIGNAL ACQUIRED" : "SIGNAL LOST", ok ? "good" : "warn");
+    if (ok && lastSignal === false) reloadFeed(); // the server closes an idle stream; reopen it when frames come back
+  }
+  lastSignal = ok;
+}
+
+$("#feed").addEventListener("error", () => {
+  if (!$("#feed").getAttribute("src")) return;
+  log("STREAM DROPPED, RETRYING", "warn");
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(reloadFeed, 2000);
+});
+
+/* ---------- visuals ---------- */
+function noiseLoop() {
+  const c = $("#noise"), g = c.getContext("2d"), img = g.createImageData(c.width, c.height);
+  let last = 0;
+  const step = t => {
+    noiseRaf = requestAnimationFrame(step);
+    if (t - last < 66) return; // ~15 fps is plenty for static
+    last = t;
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+  };
+  noiseRaf = requestAnimationFrame(step);
+}
+
+function drawSpark() {
+  const c = $("#spark"), g = c.getContext("2d"), w = c.width, h = c.height;
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--fg").trim();
+  g.clearRect(0, 0, w, h);
+  const max = Math.max(10, ...fpsHistory);
+  const bw = w / 60;
+  g.fillStyle = color;
+  fpsHistory.forEach((v, i) => {
+    const bh = Math.round((v / max) * (h - 4));
+    g.globalAlpha = .35 + .65 * (i / fpsHistory.length);
+    g.fillRect(w - (fpsHistory.length - i) * bw, h - bh, bw - 1.5, bh);
+  });
+  g.globalAlpha = 1;
+}
+
+/* ---------- actions ---------- */
+async function setMode(m) {
+  try {
+    const res = await api("/api/mode", { method: "POST", headers: { "X-Live": "1" }, body: String(m) });
+    if (!res.ok) throw new Error();
+    poll();
+  } catch (e) {
+    if (e instanceof Unauthorized) showLogin(); else log("MODE CHANGE FAILED", "bad");
+  }
+}
+
+async function snapshot() {
+  try {
+    const res = await api("/snapshot");
+    if (!res.ok) throw new Error();
+    const url = URL.createObjectURL(await res.blob());
+    const d = new Date();
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cyberducky-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${hhmmss(d).replaceAll(":", "")}.jpg`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const f = $("#flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+    log("SNAPSHOT SAVED", "good");
+  } catch (e) {
+    if (e instanceof Unauthorized) showLogin(); else log("SNAPSHOT FAILED (NO PICTURE)", "bad");
+  }
+}
+
+async function shareToDiscord() {
+  const btn = $("#btnShare");
+  if (btn.classList.contains("hidden") || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const res = await api("/api/share", { method: "POST", headers: { "X-Live": "1" } });
+    if (res.status === 202) {
+      const f = $("#flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+      log("SENDING TO DISCORD (CHECK THE CHANNEL)", "good");
+    } else if (res.status === 429) log("WAIT A FEW SECONDS BEFORE SENDING AGAIN", "warn");
+    else log("DISCORD SEND FAILED (OFFLINE OR NO PICTURE)", "bad");
+  } catch (e) {
+    if (e instanceof Unauthorized) showLogin(); else log("DISCORD SEND FAILED", "bad");
+  } finally { setTimeout(() => { btn.disabled = false; }, 5000); }
+}
+
+function fullscreen() {
+  const el = $(".monitor");
+  if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen();
+}
+
+$$("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(+b.dataset.mode)));
+$("#btnSnap").addEventListener("click", snapshot);
+$("#btnFull").addEventListener("click", fullscreen);
+$("#btnShare").addEventListener("click", shareToDiscord);
+$$(".sw").forEach(el => {
+  const toggle = () => { prefs[el.dataset.pref] = !prefs[el.dataset.pref]; applyPrefs(); savePrefs(); };
+  el.addEventListener("click", toggle);
+  el.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); } });
+});
+$$(".dot").forEach(el => el.addEventListener("click", () => { prefs.theme = el.dataset.theme; applyPrefs(); savePrefs(); drawSpark(); }));
+$("#rBright").addEventListener("input", e => { prefs.bright = +e.target.value; applyPrefs(); savePrefs(); });
+$("#rContrast").addEventListener("input", e => { prefs.contrast = +e.target.value; applyPrefs(); savePrefs(); });
+
+addEventListener("keydown", e => {
+  if ($("#app").classList.contains("hidden") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "s") snapshot();
+  else if (k === "f") fullscreen();
+  else if (k === "d") shareToDiscord();
+  else if (k === "1") setMode(0);
+  else if (k === "2") setMode(1);
+  else if (k === "t") { const t = ["green", "amber", "cyan", "ice"]; prefs.theme = t[(t.indexOf(prefs.theme) + 1) % t.length]; applyPrefs(); savePrefs(); drawSpark(); }
+});
+
+/* ---------- start ---------- */
+applyPrefs();
+(async () => {
+  try {
+    const res = await api("/api/status");
+    if (res.ok) { showApp(); return; }
+  } catch { /* not logged in */ }
+  showLogin();
+})();
+</script>
+</body>
+</html>

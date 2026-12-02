@@ -1,0 +1,44 @@
+menu "CyberDucky Vision video"
+
+    config CAMERA_DISPLAY_LCD_VIDEO
+        bool "Show live camera video on the round LCD"
+        default n
+        help
+            Off (default): the LCD stays dark and the camera compresses to JPEG itself (hardware), so the
+            ESP32 only forwards the pictures. This is the fast path for the web page.
+            On: the camera sends raw 240x240 pixels that are drawn on the LCD and compressed in software
+            for the web page (about 5 fps measured). The face (eye) mode is unaffected.
+
+    config CAMERA_XCLK_MHZ
+        int "Camera clock (XCLK) in MHz"
+        range 10 20
+        default 20
+        help
+            The OV5640 pixel clock scales with this value, so higher means more frames per second.
+            If the serial log shows "cam_hal: FB-SIZE" or "FB-OVF" errors, or the board browns out,
+            lower it (10 is the conservative value used before).
+
+    choice CAMERA_STREAM_SIZE
+        prompt "Web stream picture size (only when LCD video is off)"
+        default CAMERA_STREAM_240
+        help
+            Bigger pictures are sharper but need more Wi-Fi bandwidth, so the frame rate drops. The page
+            shows a square view and crops the sides of 4:3 pictures.
+
+        config CAMERA_STREAM_240
+            bool "240x240 (square)"
+        config CAMERA_STREAM_320
+            bool "320x320 (square)"
+        config CAMERA_STREAM_VGA
+            bool "640x480 (4:3, cropped to square on the page)"
+    endchoice
+
+    config CAMERA_JPEG_QUALITY
+        int "Camera JPEG quality (only when LCD video is off)"
+        range 4 40
+        default 12
+        help
+            Lower number = better picture and bigger files. 10-15 is a good range; raise it if Wi-Fi limits the
+            frame rate.
+
+endmenu

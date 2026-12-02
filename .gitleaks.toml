@@ -1,0 +1,16 @@
+title = "CyberDucky public source"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "esp32cam-configured-credential"
+description = "Nonempty device credentials or network identity in configuration"
+regex = '''(?:CONFIG_)?ESP32CAM_(?:WIFI_SSID|WIFI_PASSWORD|DISCORD_WEBHOOK_URL|STREAM_KEY)"?\s*[=:]\s*"([^"\r\n]+)"'''
+secretGroup = 1
+
+[[rules]]
+id = "esp32cam-discord-webhook"
+description = "Complete Discord webhook URL"
+regex = '''https://(?:canary\.|ptb\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/[0-9]+/([A-Za-z0-9_-]+)'''
+secretGroup = 1

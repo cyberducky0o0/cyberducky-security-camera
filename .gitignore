@@ -1,0 +1,42 @@
+# Local credentials and every build variant (firmware embeds credentials).
+build*/
+managed_components/
+sdkconfig*
+!sdkconfig.defaults
+!sdkconfig.defaults.*
+*.bak
+.DS_Store
+._*
+__MACOSX/
+*.bin
+*.elf
+*.map
+*.o
+*.a
+*.log
+*.zip
+*.tar*
+*.pcap*
+*.core
+*.pem
+*.key
+.env
+.env.*
+.private/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.idea/
+.agents/
+.codex/
+.aws/
+.github/skills/
+# Legacy credential headers (no longer used; credentials now come from menuconfig into sdkconfig, ignored above)
+main/wifi_credentials.h
+main/discord_credentials.h
+
+# Editor settings contain local paths
+.vscode/
+# Generated PDFs of the docs (the Markdown files are the source)
+docs/*.pdf
